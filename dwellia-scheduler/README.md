@@ -57,7 +57,7 @@ Go to your Vercel project → Settings → Environment Variables and add:
 | `RYAN_PHONE` | Ryan's phone in E.164 format (e.g. `+15559876543`) |
 | `AMANDA_PHONE` | Amanda's phone in E.164 format |
 | `SMS_ENABLED` | **Leave as `false` until you've tested.** Set to `true` when ready to send real messages. |
-| `CRON_SECRET` | Any random string — keeps endpoints private |
+| `CRON_SECRET` | **Required.** A long random string. Cron endpoints reject every request unless it is set and sent as `Authorization: Bearer <CRON_SECRET>` (Vercel cron does this automatically) |
 
 ### 3. Find your Hospitable property IDs
 
@@ -114,9 +114,9 @@ Update the task's due date in Asana to the date it was last completed.
 
 ### Test an endpoint manually:
 ```bash
-curl "https://your-app.vercel.app/api/scheduler?secret=YOUR_CRON_SECRET"
-curl "https://your-app.vercel.app/api/reminders?secret=YOUR_CRON_SECRET"
-curl "https://your-app.vercel.app/api/weekly-report?secret=YOUR_CRON_SECRET"
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" "https://your-app.vercel.app/api/scheduler"
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" "https://your-app.vercel.app/api/reminders"
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" "https://your-app.vercel.app/api/weekly-report"
 ```
 
 ---
@@ -126,7 +126,7 @@ curl "https://your-app.vercel.app/api/weekly-report?secret=YOUR_CRON_SECRET"
 ### Step 1 — Test with SMS disabled (safe, no messages sent)
 Deploy with `SMS_ENABLED=false` (the default). Trigger the reminders endpoint:
 ```bash
-curl "https://your-app.vercel.app/api/reminders?secret=YOUR_CRON_SECRET"
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" "https://your-app.vercel.app/api/reminders"
 ```
 Check Vercel logs — you'll see `[SMS DISABLED] Would have sent to +1xxx...` for every SMS that would have fired. Confirm the right people and messages are targeted.
 
