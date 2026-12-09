@@ -7,7 +7,7 @@
 import {
   getAllTasks,
   ASSIGNEES, JORDAN_EMAIL,
-  sendEmail, sendSMS,
+  sendEmail, sendSMS, escapeHtml,
   today, addDays, formatDate,
 } from '../lib/utils.js';
 
@@ -98,12 +98,12 @@ export default async function handler(req, res) {
             <div style="font-family: sans-serif; max-width: 600px;">
               <h2 style="color: #c0392b;">⚠️ Overdue Maintenance Task</h2>
               <table style="border-collapse: collapse; width: 100%;">
-                <tr><td style="padding: 8px; font-weight: bold; width: 140px;">Property</td><td style="padding: 8px;">${propLabel}</td></tr>
-                <tr style="background:#f9f9f9"><td style="padding: 8px; font-weight: bold;">Task</td><td style="padding: 8px;">${task.name}</td></tr>
-                <tr><td style="padding: 8px; font-weight: bold;">Was due</td><td style="padding: 8px;">${formatDate(yesterdayStr)}</td></tr>
-                <tr style="background:#f9f9f9"><td style="padding: 8px; font-weight: bold;">Assigned to</td><td style="padding: 8px;">${assignee.name}</td></tr>
+                <tr><td style="padding: 8px; font-weight: bold; width: 140px;">Property</td><td style="padding: 8px;">${escapeHtml(propLabel)}</td></tr>
+                <tr style="background:#f9f9f9"><td style="padding: 8px; font-weight: bold;">Task</td><td style="padding: 8px;">${escapeHtml(task.name)}</td></tr>
+                <tr><td style="padding: 8px; font-weight: bold;">Was due</td><td style="padding: 8px;">${escapeHtml(formatDate(yesterdayStr))}</td></tr>
+                <tr style="background:#f9f9f9"><td style="padding: 8px; font-weight: bold;">Assigned to</td><td style="padding: 8px;">${escapeHtml(assignee.name)}</td></tr>
               </table>
-              <p style="margin-top: 16px; color: #555;">${assignee.name} has been texted. If this was completed, ask them to mark it done in Asana.</p>
+              <p style="margin-top: 16px; color: #555;">${escapeHtml(assignee.name)} has been texted. If this was completed, ask them to mark it done in Asana.</p>
               <p style="color: #aaa; font-size: 12px;">Dwellia Maintenance Scheduler</p>
             </div>
           `,
