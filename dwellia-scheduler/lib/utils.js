@@ -1,5 +1,7 @@
 // lib/utils.js — Shared utilities for all Dwellia scheduler endpoints
 
+import crypto from 'node:crypto';
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 export const ASANA_BASE      = 'https://app.asana.com/api/1.0';
@@ -266,6 +268,46 @@ export async function sendSMS({ to, message }) {
     throw new Error(`Quo SMS → ${res.status}: ${err}`);
   }
   return res.json();
+}
+
+// ── Quo webhook signature (legacy openphone-signature header) ────────────────
+// Header: hmac;1;<unix-ms timestamp>;<base64 HMAC-SHA256>
+// Signed bytes: `${timestamp}.` + raw request body.
+// Key: base64-decoded QUO_LEGACY_SIGNING_KEY (Quo → Settings → Webhooks).
+
+const QUO_SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000;
+
+export async function readRawBody(req) {
+  if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
+  if (typeof req.rawBody === 'string') return Buffer.from(req.rawBody, 'utf8');
+  if (typeof req.on !== 'function') return null;
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+export function verifyQuoSignature(rawBody, header, now = Date.now()) {
+  const keyB64 = process.env.QUO_LEGACY_SIGNING_KEY;
+  if (!keyB64 || !Buffer.isBuffer(rawBody) || typeof header !== 'string') return false;
+
+  const parts = header.split(';');
+  if (parts.length !== 4 || parts[0] !== 'hmac' || parts[1] !== '1') return false;
+  const [, , timestamp, digestB64] = parts;
+
+  if (!/^\d{13}$/.test(timestamp)) return false;
+  if (Math.abs(now - Number(timestamp)) > QUO_SIGNATURE_TOLERANCE_MS) return false;
+
+  const key = Buffer.from(keyB64, 'base64');
+  if (!key.length) return false;
+  const expected = crypto
+    .createHmac('sha256', key)
+    .update(Buffer.concat([Buffer.from(`${timestamp}.`), rawBody]))
+    .digest();
+  const provided = Buffer.from(digestB64, 'base64');
+  return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
 }
 
 // ── Schedule config parser ────────────────────────────────────────────────────
