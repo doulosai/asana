@@ -3,6 +3,8 @@
 // Claude reads the message, identifies the task, and updates Asana accordingly.
 // Register this URL in Quo: Settings → Webhooks → message.received
 // URL: https://asana-eight.vercel.app/api/sms-reply
+// Requests must carry a valid openphone-signature header; set QUO_LEGACY_SIGNING_KEY
+// to the webhook's signing key from Quo.
 
 import { neon } from '@neondatabase/serverless';
 import Anthropic from '@anthropic-ai/sdk';
@@ -10,6 +12,7 @@ import {
   getAllTasks, asana,
   ASSIGNEES, PROJECTS,
   sendSMS, today, addDays,
+  readRawBody, verifyQuoSignature,
 } from '../lib/utils.js';
 
 const FREQUENCY_SECTIONS = {
@@ -75,7 +78,26 @@ function validDate(value) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
-  const payload = req.body;
+  let rawBody;
+  try {
+    rawBody = await readRawBody(req);
+  } catch (err) {
+    console.error('[sms-reply] Failed to read request body:', err.message);
+    return res.status(400).json({ error: 'bad_request' });
+  }
+
+  if (!verifyQuoSignature(rawBody, req.headers?.['openphone-signature'])) {
+    console.log('[sms-reply] Missing or invalid webhook signature — rejecting');
+    return res.status(401).json({ error: 'invalid_signature' });
+  }
+
+  // Only the signed bytes are trusted; req.body may differ from what was signed.
+  let payload;
+  try {
+    payload = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    return res.status(400).json({ error: 'invalid_json' });
+  }
 
   // Quo webhook payload — message.received event
   const event = payload?.event || payload?.type;

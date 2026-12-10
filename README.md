@@ -54,6 +54,7 @@ Go to your Vercel project → Settings → Environment Variables and add:
 | `GMAIL_APP_PASSWORD` | [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) |
 | `QUO_API_TOKEN` | my.quo.com → Settings → API → Generate key |
 | `QUO_PHONE_NUMBER_ID` | Call `GET https://api.openphone.com/v1/phone-numbers` with your token — copy the `id` field (format: `PN...`) |
+| `QUO_LEGACY_SIGNING_KEY` | my.quo.com → Settings → Webhooks → your sms-reply webhook → signing key (base64). Required: `/api/sms-reply` rejects unsigned requests |
 | `RYAN_PHONE` | Ryan's phone in E.164 format (e.g. `+15559876543`) |
 | `AMANDA_PHONE` | Amanda's phone in E.164 format |
 | `SMS_ENABLED` | **Leave as `false` until you've tested.** Set to `true` when ready to send real messages. |
