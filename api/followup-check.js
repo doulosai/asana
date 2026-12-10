@@ -5,6 +5,7 @@
 import { neon } from '@neondatabase/serverless';
 import {
   asana, sendSMS, today,
+  isAuthorizedCron,
 } from '../lib/utils.js';
 
 export default async function handler(req, res) {
@@ -12,8 +13,7 @@ export default async function handler(req, res) {
     return res.status(405).end();
   }
 
-  const secret = req.headers['x-cron-secret'] || req.query.secret;
-  if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
+  if (!isAuthorizedCron(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

@@ -9,6 +9,7 @@ import {
   ASSIGNEES, JORDAN_EMAIL,
   sendEmail, sendSMS, escapeHtml,
   today, addDays, formatDate,
+  isAuthorizedCron,
 } from '../lib/utils.js';
 
 // All frequency sections across both properties
@@ -32,8 +33,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const secret = req.headers['x-cron-secret'] || req.query.secret;
-  if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
+  if (!isAuthorizedCron(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
