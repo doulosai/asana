@@ -39,10 +39,11 @@ export default async function handler(req, res) {
       continue;
     }
 
-    // Still not done — send one check-in text
+    // Still not done — send one check-in text, naming the task as Asana has it
+    const taskName = task.data.name || followup.task_name;
     await sendSMS({
       to: followup.phone,
-      message: `Hey — were you able to get "${followup.task_name}" done today?`,
+      message: `Hey — were you able to get "${taskName}" done today?`,
     });
 
     // Remove from followups — if they reply "yes" the sms-reply handler takes over

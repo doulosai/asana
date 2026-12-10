@@ -66,6 +66,12 @@ async function markTaskComplete(taskGid, completedDate) {
   await asana('PUT', `/tasks/${taskGid}`, { due_on: completedDate });
 }
 
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !isNaN(d) && d.toISOString().slice(0, 10) === value ? value : null;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
@@ -142,17 +148,15 @@ Based on their message, determine what action to take. You must respond with ONL
   "task_name": "the name of the task, or null",
   "completed_date": "YYYY-MM-DD if they said when they did it, or today's date if they said they did it without specifying, or null",
   "followup_date": "YYYY-MM-DD if they said they'll do it on a future date, or null",
-  "reply_to_send": "a short reply to send back to them, or null if no reply needed",
   "reasoning": "brief explanation of your decision"
 }
 
 Rules:
+- task_gid must be one of the GIDs in the open task list above
 - If they clearly say they did a specific task, use "mark_complete"
 - If they say they did it on a past date, use "mark_complete" with that completed_date
-- If they say they'll do it on a future date, use "schedule_followup" with that followup_date and send a brief confirmation reply
-- If the message is too vague to identify which task (e.g. just "done" with multiple open tasks), use "ask_clarification" and ask which task in reply_to_send
-- Only send a reply when absolutely necessary — don't confirm completions, don't thank them
-- Keep any reply under 15 words
+- If they say they'll do it on a future date, use "schedule_followup" with that followup_date
+- If the message is too vague to identify which task (e.g. just "done" with multiple open tasks), use "ask_clarification"
 - If you can't match to any task, use "no_action"`
     }]
   });
@@ -166,43 +170,48 @@ Rules:
     return res.status(200).json({ ok: true, error: 'parse_failed' });
   }
 
-  console.log(`[sms-reply] Decision: ${decision.action} for "${decision.task_name}" — ${decision.reasoning}`);
+  // The model output is untrusted (the sender's text is in its prompt): only act on a
+  // task from the sender's own open list, and never text model-written content.
+  const task = typeof decision?.task_gid === 'string'
+    ? tasks.find(t => t.gid === decision.task_gid) || null
+    : null;
+  const completedDate = validDate(decision?.completed_date);
+  const followupDate = validDate(decision?.followup_date);
 
-  switch (decision.action) {
+  console.log(`[sms-reply] Decision: ${decision?.action} for ${task ? `"${task.name}"` : 'no listed task'}`);
+
+  switch (decision?.action) {
     case 'mark_complete': {
-      if (!decision.task_gid) break;
-      const completedDate = decision.completed_date || today();
-      await markTaskComplete(decision.task_gid, completedDate);
-      console.log(`[sms-reply] ✅ Marked "${decision.task_name}" complete on ${completedDate}`);
+      if (!task) break;
+      const date = completedDate || today();
+      await markTaskComplete(task.gid, date);
+      console.log(`[sms-reply] ✅ Marked "${task.name}" complete on ${date}`);
       // No reply sent — they don't need confirmation
       break;
     }
 
     case 'update_date': {
-      if (!decision.task_gid || !decision.completed_date) break;
-      await asana('PUT', `/tasks/${decision.task_gid}`, { due_on: decision.completed_date });
-      console.log(`[sms-reply] 📅 Updated due date for "${decision.task_name}" to ${decision.completed_date}`);
+      if (!task || !completedDate) break;
+      await asana('PUT', `/tasks/${task.gid}`, { due_on: completedDate });
+      console.log(`[sms-reply] 📅 Updated due date for "${task.name}" to ${completedDate}`);
       break;
     }
 
     case 'schedule_followup': {
-      if (!decision.task_gid || !decision.followup_date) break;
+      if (!task || !followupDate) break;
       await sql`
         INSERT INTO sms_followups (phone, task_gid, task_name, property, followup_date)
-        VALUES (${fromPhone}, ${decision.task_gid}, ${decision.task_name}, ${property}, ${decision.followup_date})
+        VALUES (${fromPhone}, ${task.gid}, ${task.name}, ${property}, ${followupDate})
       `;
-      console.log(`[sms-reply] ⏰ Follow-up scheduled for "${decision.task_name}" on ${decision.followup_date}`);
-      if (decision.reply_to_send) {
-        await sendSMS({ to: fromPhone, message: decision.reply_to_send });
-      }
+      console.log(`[sms-reply] ⏰ Follow-up scheduled for "${task.name}" on ${followupDate}`);
+      await sendSMS({ to: fromPhone, message: `Got it — we'll check back on "${task.name}" on ${followupDate}.` });
       break;
     }
 
     case 'ask_clarification': {
-      if (decision.reply_to_send) {
-        await sendSMS({ to: fromPhone, message: decision.reply_to_send });
-        console.log(`[sms-reply] ❓ Sent clarification request to ${assignee.name}`);
-      }
+      const names = tasks.slice(0, 5).map(t => `"${t.name}"`).join(', ');
+      await sendSMS({ to: fromPhone, message: `Which task do you mean? Open tasks: ${names}` });
+      console.log(`[sms-reply] ❓ Sent clarification request to ${assignee.name}`);
       break;
     }
 
