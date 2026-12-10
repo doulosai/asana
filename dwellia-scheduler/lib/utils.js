@@ -206,6 +206,19 @@ export function formatDate(dateStr) {
   });
 }
 
+// ── HTML escaping ─────────────────────────────────────────────────────────────
+
+// Asana text (task names, assignee names) is user-editable and must be escaped
+// before it is placed in an email's HTML part.
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // ── Gmail (via nodemailer + Gmail OAuth / App Password) ───────────────────────
 
 export async function sendEmail({ to, subject, html, text }) {

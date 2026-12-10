@@ -5,7 +5,7 @@
 import {
   getAllTasks,
   JORDAN_EMAIL,
-  sendEmail,
+  sendEmail, escapeHtml,
   today, addDays, formatDate,
 } from '../lib/utils.js';
 
@@ -78,9 +78,9 @@ export default async function handler(req, res) {
 
   const taskRow = (t, bg = '#fff') => `
     <tr style="background:${bg}">
-      <td style="padding:8px 12px;">${t.name}</td>
-      <td style="padding:8px 12px; white-space:nowrap;">${t.due_on ? formatDate(t.due_on) : '—'}</td>
-      <td style="padding:8px 12px;">${t.assignee?.name || '—'}</td>
+      <td style="padding:8px 12px;">${escapeHtml(t.name)}</td>
+      <td style="padding:8px 12px; white-space:nowrap;">${t.due_on ? escapeHtml(formatDate(t.due_on)) : '—'}</td>
+      <td style="padding:8px 12px;">${escapeHtml(t.assignee?.name || '—')}</td>
     </tr>`;
 
   const section = (title, tasks, emptyMsg) => {
